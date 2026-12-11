@@ -365,7 +365,7 @@ typedef NS_ENUM(NSInteger, FolderPickerTarget) {
     }
 }
 
-#pragma mark - Batch MP3 to GarageBand (.m4a) Conversion
+#pragma mark - Batch MP3 to GarageBand (.m4a) Conversion (Sequential Rename: song1.m4a, song2.m4a...)
 
 - (void)convertAllTapped {
     if (self.isConverting) return;
@@ -425,16 +425,16 @@ typedef NS_ENUM(NSInteger, FolderPickerTarget) {
         self.chooseOutputButton.enabled = YES;
         [self stopShimmerAnimation];
         [self setProgress:1.0 statusText:[NSString stringWithFormat:@"Completed %lu/%lu (100%%)", (unsigned long)total, (unsigned long)total]];
-        [self appendLog:@"[DONE] All files converted for GarageBand."];
+        [self appendLog:@"[DONE] All files converted and named song1..up for GarageBand."];
         return;
     }
 
     NSURL *srcURL = mp3Files[index];
-    NSString *baseName = [srcURL.lastPathComponent stringByDeletingPathExtension];
-    NSString *outName = [NSString stringWithFormat:@"%@.m4a", baseName];
+    NSUInteger displayNum = index + 1;
+    // Sequential rename: song1.m4a, song2.m4a, song3.m4a...
+    NSString *outName = [NSString stringWithFormat:@"song%lu.m4a", (unsigned long)displayNum];
     NSURL *destURL = [self.outputFolderURL URLByAppendingPathComponent:outName];
 
-    NSUInteger displayNum = index + 1;
     CGFloat pct = ((CGFloat)index / (CGFloat)total);
     NSInteger pctInt = (NSInteger)round(pct * 100.0);
 
@@ -442,7 +442,6 @@ typedef NS_ENUM(NSInteger, FolderPickerTarget) {
            statusText:[NSString stringWithFormat:@"Converting %lu/%lu -> %@ (%ld%%)", (unsigned long)displayNum, (unsigned long)total, outName, (long)pctInt]];
     [self appendLog:[NSString stringWithFormat:@"[RUN] Converting: %@ -> %@...", srcURL.lastPathComponent, outName]];
 
-    // Stage into temporary directory first so AVAssetExportSession works reliably across security-scoped folders
     NSURL *tempDir = [NSFileManager defaultManager].temporaryDirectory;
     NSURL *tempInputURL = [tempDir URLByAppendingPathComponent:srcURL.lastPathComponent];
     NSURL *tempOutputURL = [tempDir URLByAppendingPathComponent:outName];
