@@ -16,7 +16,7 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git curl unzip zip clang lld llvm libncurses5 libxml2 libsqlite3-0 binutils-gold xz-utils
+          sudo apt-get install -y git curl unzip zip clang lld llvm libncurses5 libxml2 libsqlite3-0 binutils-gold xz-utils zstd fakeroot perl build-essential
 
       - name: Setup Theos, SDK, and Linux Toolchain
         env:
@@ -33,10 +33,10 @@ jobs:
           rm -rf /tmp/sdks
 
           mkdir -p $THEOS/toolchain/linux/iphone
-          TAG=$(gh release list -R theos/toolchains -L 1 --json tagName -q '.[0].tagName')
-          gh release download "$TAG" -R theos/toolchains -p "*linux*.tar.*" -D /tmp
-          tar -xf /tmp/*linux*.tar.* -C $THEOS/toolchain/linux/iphone --strip-components=1
-          rm /tmp/*linux*.tar.*
+          TAG=$(gh release list -R sbingner/llvm-project -L 1 --json tagName -q '.[0].tagName')
+          gh release download "$TAG" -R sbingner/llvm-project -p "linux-ios-arm64e-clang-toolchain.tar.lzma" -D /tmp
+          tar -xf /tmp/linux-ios-arm64e-clang-toolchain.tar.lzma -C $THEOS/toolchain/linux/iphone --strip-components=1
+          rm /tmp/linux-ios-arm64e-clang-toolchain.tar.lzma
 
       - name: Install Swift Toolchain for Linux
         run: |
