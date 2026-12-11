@@ -1,0 +1,56 @@
+name: Build AudioToGB IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl unzip zip clang lld llvm libncurses5 libxml2 libsqlite3-0 binutils-gold
+
+      - name: Setup Theos and iOS 14.5 SDK
+        run: |
+          export THEOS=/opt/theos
+          sudo mkdir -p $THEOS
+          sudo chown -R $USER:$USER $THEOS
+          git clone --recursive https://github.com $THEOS
+          mkdir -p $THEOS/sdks
+          curl -L https://github.com -o /tmp/sdk.tar.xz
+          tar -xf /tmp/sdk.tar.xz -C $THEOS/sdks/
+          rm /tmp/sdk.tar.xz
+
+      - name: Install Swift Toolchain for Linux
+        run: |
+          curl -L https://swift.org -o /tmp/swift.tar.gz
+          sudo tar -xzf /tmp/swift.tar.gz -C /usr/local --strip-components=1
+          rm /tmp/swift.tar.gz
+
+      - name: Build Application
+        env:
+          THEOS: /opt/theos
+        run: |
+          make package FINALPACKAGE=1
+
+      - name: Package IPA for TrollStore / Sideloading
+        run: |
+          mkdir -p Payload
+          cp -r .theos/obj/AudioToGB.app Payload/
+          cp Resources/Info.plist Payload/AudioToGB.app/Info.plist
+          /opt/theos/toolchain/linux/iphone/bin/ldid -Sentitlements.plist Payload/AudioToGB.app/AudioToGB
+          zip -qr AudioToGB.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AudioToGB-IPA
+          path: AudioToGB.ipa
