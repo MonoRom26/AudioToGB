@@ -42,12 +42,13 @@ jobs:
         env:
           THEOS: /opt/theos
         run: |
-          make package FINALPACKAGE=1
+          make all FINALPACKAGE=1
 
       - name: Package IPA for TrollStore / Sideloading
         run: |
           mkdir -p Payload
-          cp -r .theos/obj/AudioToGB.app Payload/
+          APP_PATH=$(find .theos/obj -name "AudioToGB.app" -type d | head -n 1)
+          cp -r "$APP_PATH" Payload/
           cp Resources/Info.plist Payload/AudioToGB.app/Info.plist
           /opt/theos/toolchain/linux/iphone/bin/ldid -Sentitlements.plist Payload/AudioToGB.app/AudioToGB
           zip -qr AudioToGB.ipa Payload
