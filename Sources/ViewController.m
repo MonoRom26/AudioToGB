@@ -2,6 +2,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <QuartzCore/QuartzCore.h>
+#import <sys/utsname.h>
 
 @interface NeonRGBProgressView : UIView
 @property (nonatomic, assign) CGFloat progress;
@@ -184,10 +185,22 @@
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+- (BOOL)isA11TetheredEnvironment {
+    // Detect iPhone X (iPhone10,3 / iPhone10,6) or iPhone 8/8 Plus (iPhone10,1..5) on iOS 14
+    // where SurrealRa1n/tethered SEP-less boot lacks hardware AppleAVE video decoding
+    struct utsname systemInfo;
+    uname(&systemInfo);
+    NSString *machine = [NSString stringWithCString:systemInfo.machine encoding:NSUTF8StringEncoding];
+    BOOL isA11 = [machine hasPrefix:@"iPhone10,"];
+    NSOperatingSystemVersion v15 = {15, 0, 0};
+    BOOL isBelowiOS15 = ![[NSProcessInfo processInfo] isOperatingSystemAtLeastVersion:v15];
+    return (isA11 && isBelowiOS15);
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = [UIColor blackColor];
+    self.view.backgroundColor = [UIColor colorWithRed:0.06 green:0.07 blue:0.09 alpha:1.0];
     self.isVideoMuted = YES;
 
     UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
@@ -199,7 +212,6 @@
     self.navigationController.navigationBar.prefersLargeTitles = YES;
     self.title = @"MP3 to GarageBand";
 
-    // Top-right Mute / Unmute button for bg.mp4 sound
     self.muteButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"speaker.slash.fill"]
                                                            style:UIBarButtonItemStylePlain
                                                           target:self
@@ -277,7 +289,6 @@
     ]];
     [mainStack addArrangedSubview:progressContainer];
 
-    // Clear dark-tinted log box (no blue tint)
     self.logView = [[UITextView alloc] init];
     self.logView.editable = NO;
     self.logView.font = [UIFont monospacedSystemFontOfSize:12.5 weight:UIFontWeightRegular];
@@ -317,6 +328,14 @@
 }
 
 - (void)setupBackgroundVideoSafe {
+    // Skip hardware AVPlayer on A11 + iOS 14 (SurrealRa1n tethered) where AppleAVE / SEP video decode crashes the app
+    if ([self isA11TetheredEnvironment]) {
+        self.muteButtonItem.enabled = NO;
+        self.muteButtonItem.tintColor = [UIColor colorWithWhite:1.0 alpha:0.25];
+        [self appendLog:@"[INFO] Safe Mode active for iPhone X iOS 14 tethered (video BG skipped)."];
+        return;
+    }
+
     @try {
         NSURL *videoURL = [[NSBundle mainBundle] URLForResource:@"bg" withExtension:@"mp4"];
         if (!videoURL || ![[NSFileManager defaultManager] isReadableFileAtPath:videoURL.path]) {
@@ -340,7 +359,6 @@
         self.bgPlayerLayer.videoGravity = AVLayerVideoGravityResizeAspectFill;
         [self.view.layer insertSublayer:self.bgPlayerLayer atIndex:0];
 
-        // Clear, color-neutral light dimmer (alpha 0.18, zero blue tint) so video colors stay vivid & crystal clear
         self.bgOverlayView = [[UIView alloc] initWithFrame:self.view.bounds];
         self.bgOverlayView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.18];
         self.bgOverlayView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -392,7 +410,6 @@
 
 - (UIView *)buildFolderCardWithTitle:(NSString *)title pathLabel:(UILabel *)pathLabel action:(SEL)action {
     UIView *card = [[UIView alloc] init];
-    // Neutral transparent dark glass (no blue tint) so background video shows clearly
     card.backgroundColor = [UIColor colorWithWhite:0.05 alpha:0.42];
     card.layer.cornerRadius = 14;
     card.layer.borderWidth = 1.0;
