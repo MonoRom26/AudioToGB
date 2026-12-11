@@ -39,7 +39,7 @@
 
     NSURL *htmlURL = [[NSBundle mainBundle] URLForResource:@"fluid" withExtension:@"html"];
     if (htmlURL) {
-        [self.bgWebView loadFileURL:htmlURL allowingReadAccessTo:htmlURL.deletingLastPathComponent()];
+        [self.bgWebView loadFileURL:htmlURL allowingReadAccessToURL:htmlURL.URLByDeletingLastPathComponent];
     }
 }
 
