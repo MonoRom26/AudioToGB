@@ -27,13 +27,14 @@ jobs:
           sudo chown -R $USER:$USER $THEOS
           gh repo clone theos/theos $THEOS -- --recursive
 
+          gh repo clone theos/sdks /tmp/sdks -- --depth 1
           mkdir -p $THEOS/sdks
-          gh release download -R theos/sdks -p "iPhoneOS14.5.sdk.tar.xz" -D /tmp
-          tar -xf /tmp/iPhoneOS14.5.sdk.tar.xz -C $THEOS/sdks/
-          rm /tmp/iPhoneOS14.5.sdk.tar.xz
+          cp -r /tmp/sdks/iPhoneOS14.5.sdk $THEOS/sdks/
+          rm -rf /tmp/sdks
 
           mkdir -p $THEOS/toolchain/linux/iphone
-          gh release download -R theos/toolchains -p "*linux*.tar.*" -D /tmp
+          TAG=$(gh release list -R theos/toolchains -L 1 --json tagName -q '.[0].tagName')
+          gh release download "$TAG" -R theos/toolchains -p "*linux*.tar.*" -D /tmp
           tar -xf /tmp/*linux*.tar.* -C $THEOS/toolchain/linux/iphone --strip-components=1
           rm /tmp/*linux*.tar.*
 
