@@ -32,14 +32,14 @@
     self.bgWebView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     self.bgWebView.opaque = NO;
     self.bgWebView.backgroundColor = [UIColor colorWithRed:0.02 green:0.03 blue:0.05 alpha:1.0];
-    self.bgWebView.scrollView.isScrollEnabled = NO;
+    self.bgWebView.scrollView.scrollEnabled = NO;
     self.bgWebView.userInteractionEnabled = NO;
 
     [self.view insertSubview:self.bgWebView atIndex:0];
 
     NSURL *htmlURL = [[NSBundle mainBundle] URLForResource:@"fluid" withExtension:@"html"];
     if (htmlURL) {
-        [self.bgWebView loadFileURL:htmlURL allowingReadAccessToURL:[htmlURL URLByDeletingLastPathComponent]];
+        [self.bgWebView loadFileURL:htmlURL allowingReadAccessTo:htmlURL.deletingLastPathComponent()];
     }
 }
 
@@ -160,7 +160,6 @@
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
 
-            // Delete temporary picked input copy after conversion
             [[NSFileManager defaultManager] removeItemAtURL:sourceURL error:nil];
 
             if (exportSession.status == AVAssetExportSessionStatusCompleted) {
@@ -184,7 +183,7 @@
         [weakSelf cleanupPreviousExport];
     };
 
-    if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {
+    if ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad) {
         activityVC.popoverPresentationController.sourceView = self.selectButton;
         activityVC.popoverPresentationController.sourceRect = self.selectButton.bounds;
     }
