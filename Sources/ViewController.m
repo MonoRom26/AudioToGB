@@ -186,8 +186,6 @@
 }
 
 - (BOOL)isA11TetheredEnvironment {
-    // Detect iPhone X (iPhone10,3 / iPhone10,6) or iPhone 8/8 Plus (iPhone10,1..5) on iOS 14
-    // where SurrealRa1n/tethered SEP-less boot lacks hardware AppleAVE video decoding
     struct utsname systemInfo;
     uname(&systemInfo);
     NSString *machine = [NSString stringWithCString:systemInfo.machine encoding:NSUTF8StringEncoding];
@@ -328,7 +326,6 @@
 }
 
 - (void)setupBackgroundVideoSafe {
-    // Skip hardware AVPlayer on A11 + iOS 14 (SurrealRa1n tethered) where AppleAVE / SEP video decode crashes the app
     if ([self isA11TetheredEnvironment]) {
         self.muteButtonItem.enabled = NO;
         self.muteButtonItem.tintColor = [UIColor colorWithWhite:1.0 alpha:0.25];
