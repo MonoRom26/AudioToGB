@@ -5,8 +5,7 @@ include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = AudioToGB
 AudioToGB_FILES = $(wildcard Sources/*.m)
-AudioToGB_FRAMEWORKS = UIKit Foundation AVFoundation QuartzCore UniformTypeIdentifiers
-AudioToGB_FRAMEWORKS = UIKit Foundation WebKit
+AudioToGB_FRAMEWORKS = UIKit Foundation AVFoundation QuartzCore UniformTypeIdentifiers WebKit
 AudioToGB_CODESIGN_FLAGS = -Sentitlements.plist
 AudioToGB_CFLAGS = -fobjc-arc
 
