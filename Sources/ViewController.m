@@ -439,7 +439,7 @@ typedef NS_ENUM(NSInteger, FolderPickerTarget) {
     NSInteger pctInt = (NSInteger)round(pct * 100.0);
 
     [self setProgress:MAX(0.04, pct)
-           statusText:[NSString stringWithFormat:@"Converting %lu/%lu → %@ (%ld%%)", (unsigned long)displayNum, (unsigned long)total, outName, (long)pctInt]];
+           statusText:[NSString stringWithFormat:@"Converting %lu/%lu -> %@ (%ld%%)", (unsigned long)displayNum, (unsigned long)total, outName, (long)pctInt]];
     [self appendLog:[NSString stringWithFormat:@"[RUN] Converting: %@ -> %@...", srcURL.lastPathComponent, outName]];
 
     // Stage into temporary directory first so AVAssetExportSession works reliably across security-scoped folders
@@ -487,7 +487,7 @@ typedef NS_ENUM(NSInteger, FolderPickerTarget) {
 
             CGFloat donePct = (CGFloat)(index + 1) / (CGFloat)total;
             [strongSelf setProgress:donePct
-                         statusText:[NSString stringWithFormat:@"Converting %lu/%lu → %@ (%ld%%)",
+                         statusText:[NSString stringWithFormat:@"Converting %lu/%lu -> %@ (%ld%%)",
                                      (unsigned long)displayNum, (unsigned long)total, outName, (long)round(donePct * 100.0)]];
 
             [strongSelf convertFileAtIndex:index + 1 inList:mp3Files];
@@ -499,8 +499,7 @@ typedef NS_ENUM(NSInteger, FolderPickerTarget) {
     if (self.logTextView.text.length == 0) {
         self.logTextView.text = line;
     } else {
-        self.logTextView.text = [self.logTextView.text stringByAppendingFormat:@"
-%@", line];
+        self.logTextView.text = [self.logTextView.text stringByAppendingFormat:@"\n%@", line];
     }
     if (self.logTextView.text.length > 0) {
         NSRange bottom = NSMakeRange(self.logTextView.text.length - 1, 1);
