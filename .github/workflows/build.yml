@@ -17,7 +17,7 @@ jobs:
         run: |
           sudo rm -rf /usr/share/swift /usr/local/bin/swift* /usr/local/lib/swift
           sudo apt-get update
-          sudo apt-get install -y git curl unzip zip clang lld llvm libncurses5 libxml2 libsqlite3-0 binutils-gold xz-utils zstd fakeroot perl build-essential
+          sudo apt-get install -y git curl unzip zip clang lld llvm libncurses5 libtinfo5 libxml2 libsqlite3-0 libpython3-dev binutils-gold xz-utils zstd fakeroot perl build-essential
 
       - name: Setup Theos, SDK, and Linux Toolchain
         env:
@@ -48,12 +48,14 @@ jobs:
           tar -xzf /tmp/swift.tar.gz -C /tmp/swift-extract --strip-components=1
           cp -rn /tmp/swift-extract/usr/bin/swift* /opt/theos/toolchain/linux/iphone/bin/
           cp -rn /tmp/swift-extract/usr/lib/swift /opt/theos/toolchain/linux/iphone/lib/
+          cp -rn /tmp/swift-extract/usr/lib/libsourcekitdInProc.so /opt/theos/toolchain/linux/iphone/lib/ || true
           rm -rf /tmp/swift.tar.gz /tmp/swift-extract
 
       - name: Build Application
         env:
           THEOS: /opt/theos
         run: |
+          export PATH="/opt/theos/toolchain/linux/iphone/bin:$PATH"
           make package FINALPACKAGE=1
 
       - name: Package IPA for TrollStore / Sideloading
