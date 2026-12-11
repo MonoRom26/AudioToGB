@@ -25,7 +25,6 @@
         self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
         self.clipsToBounds = NO;
 
-        // Outer neon glow layer
         self.glowLayer = [CALayer layer];
         self.glowLayer.cornerRadius = 7.0;
         self.glowLayer.shadowColor = [UIColor cyanColor].CGColor;
@@ -35,7 +34,6 @@
         self.glowLayer.backgroundColor = [UIColor colorWithRed:0.0 green:0.85 blue:1.0 alpha:0.35].CGColor;
         [self.layer addSublayer:self.glowLayer];
 
-        // Flowing rainbow RGB gradient layer
         self.rgbGradientLayer = [CAGradientLayer layer];
         self.rgbGradientLayer.cornerRadius = 7.0;
         self.rgbGradientLayer.masksToBounds = YES;
@@ -52,7 +50,6 @@
         self.rgbGradientLayer.endPoint = CGPointMake(1.0, 0.5);
         [self.layer addSublayer:self.rgbGradientLayer];
 
-        // Mask layer controlling progress width
         self.fillMaskLayer = [CALayer layer];
         self.fillMaskLayer.backgroundColor = [UIColor whiteColor].CGColor;
         self.fillMaskLayer.cornerRadius = 7.0;
@@ -170,9 +167,7 @@
 @property (nonatomic, strong) NeonRGBProgressView *neonProgressView;
 @property (nonatomic, strong) UITextView *logView;
 
-// Background Video Properties
-@property (nonatomic, strong) AVQueuePlayer *bgPlayer;
-@property (nonatomic, strong) AVPlayerLooper *bgPlayerLooper;
+@property (nonatomic, strong) AVPlayer *bgPlayer;
 @property (nonatomic, strong) AVPlayerLayer *bgPlayerLayer;
 @property (nonatomic, strong) UIView *bgOverlayView;
 @end
@@ -191,8 +186,6 @@
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     self.view.backgroundColor = [UIColor colorWithRed:0.06 green:0.08 blue:0.11 alpha:1.0];
-
-    [self setupBackgroundVideo];
 
     UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
     [appearance configureWithTransparentBackground];
@@ -216,21 +209,18 @@
         [mainStack.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor constant:-16]
     ]];
 
-    // Input Card
     self.inputPathLabel = [[UILabel alloc] init];
     UIView *inputCard = [self buildFolderCardWithTitle:@"Input Folder (.mp3)"
                                             pathLabel:self.inputPathLabel
                                                action:@selector(chooseInputFolder)];
     [mainStack addArrangedSubview:inputCard];
 
-    // Output Card
     self.outputPathLabel = [[UILabel alloc] init];
     UIView *outputCard = [self buildFolderCardWithTitle:@"Output Folder (.m4a)"
                                              pathLabel:self.outputPathLabel
                                                 action:@selector(chooseOutputFolder)];
     [mainStack addArrangedSubview:outputCard];
 
-    // Convert Action Button
     self.convertButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [self.convertButton setTitle:@"Convert All MP3s for GarageBand" forState:UIControlStateNormal];
     self.convertButton.backgroundColor = [UIColor colorWithRed:0.15 green:0.20 blue:0.25 alpha:0.80];
@@ -244,7 +234,6 @@
     [self.convertButton addTarget:self action:@selector(startConversion) forControlEvents:UIControlEventTouchUpInside];
     [mainStack addArrangedSubview:self.convertButton];
 
-    // Neon RGB Progress Bar + Status Label Container
     UIView *progressContainer = [[UIView alloc] init];
     progressContainer.translatesAutoresizingMaskIntoConstraints = NO;
 
@@ -273,7 +262,6 @@
     ]];
     [mainStack addArrangedSubview:progressContainer];
 
-    // Terminal Log Box (translucent glass over bg.mp4)
     self.logView = [[UITextView alloc] init];
     self.logView.editable = NO;
     self.logView.font = [UIFont monospacedSystemFontOfSize:12.5 weight:UIFontWeightRegular];
@@ -285,45 +273,71 @@
     self.logView.textContainerInset = UIEdgeInsetsMake(12, 12, 12, 12);
     self.logView.text = @"[READY] Waiting for folders...\n";
     [mainStack addArrangedSubview:self.logView];
+
+    // Setup video background after main UI is ready
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self setupBackgroundVideoSafe];
+    });
 }
 
-- (void)setupBackgroundVideo {
-    NSURL *videoURL = [[NSBundle mainBundle] URLForResource:@"bg" withExtension:@"mp4"];
-    if (!videoURL) {
-        // Fallback: keep solid dark background if Resources/bg.mp4 is not bundled
-        return;
+- (void)setupBackgroundVideoSafe {
+    @try {
+        NSURL *videoURL = [[NSBundle mainBundle] URLForResource:@"bg" withExtension:@"mp4"];
+        if (!videoURL) {
+            return;
+        }
+
+        // Verify file actually exists and is readable before creating AVPlayer
+        if (![[NSFileManager defaultManager] isReadableFileAtPath:videoURL.path]) {
+            return;
+        }
+
+        AVAudioSession *audioSession = [AVAudioSession sharedInstance];
+        [audioSession setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+
+        AVPlayerItem *item = [AVPlayerItem playerItemWithURL:videoURL];
+        if (!item) return;
+
+        self.bgPlayer = [AVPlayer playerWithPlayerItem:item];
+        self.bgPlayer.muted = YES;
+        self.bgPlayer.actionAtItemEnd = AVPlayerActionAtItemEndNone;
+
+        self.bgPlayerLayer = [AVPlayerLayer playerLayerWithPlayer:self.bgPlayer];
+        self.bgPlayerLayer.frame = self.view.bounds;
+        self.bgPlayerLayer.videoGravity = AVLayerVideoGravityResizeAspectFill;
+        [self.view.layer insertSublayer:self.bgPlayerLayer atIndex:0];
+
+        self.bgOverlayView = [[UIView alloc] initWithFrame:self.view.bounds];
+        self.bgOverlayView.backgroundColor = [UIColor colorWithRed:0.04 green:0.06 blue:0.09 alpha:0.52];
+        self.bgOverlayView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        self.bgOverlayView.userInteractionEnabled = NO;
+        [self.view insertSubview:self.bgOverlayView atIndex:1];
+
+        // Reliable loop observer (safer than AVPlayerLooper on iOS 14-16)
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(playerItemDidReachEnd:)
+                                                     name:AVPlayerItemDidPlayToEndTimeNotification
+                                                   object:item];
+
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(resumeBackgroundVideo)
+                                                     name:UIApplicationWillEnterForegroundNotification
+                                                   object:nil];
+
+        [self.bgPlayer play];
+    } @catch (NSException *exception) {
+        self.bgPlayer = nil;
+        self.bgPlayerLayer = nil;
     }
+}
 
-    // Allow background music & audio export to run without interruption
-    AVAudioSession *audioSession = [AVAudioSession sharedInstance];
-    [audioSession setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
-    [audioSession setActive:YES error:nil];
-
-    AVPlayerItem *playerItem = [AVPlayerItem playerItemWithURL:videoURL];
-    self.bgPlayer = [AVQueuePlayer queuePlayerWithItems:@[]];
-    self.bgPlayer.muted = YES;
-    self.bgPlayer.actionAtItemEnd = AVPlayerActionAtItemEndNone;
-
-    self.bgPlayerLooper = [AVPlayerLooper playerLooperWithPlayer:self.bgPlayer templateItem:playerItem];
-
-    self.bgPlayerLayer = [AVPlayerLayer playerLayerWithPlayer:self.bgPlayer];
-    self.bgPlayerLayer.frame = self.view.bounds;
-    self.bgPlayerLayer.videoGravity = AVLayerVideoGravityResizeAspectFill;
-    [self.view.layer insertSublayer:self.bgPlayerLayer atIndex:0];
-
-    // Dark readability overlay so neon progress bar & text stay crisp over any video
-    self.bgOverlayView = [[UIView alloc] initWithFrame:self.view.bounds];
-    self.bgOverlayView.backgroundColor = [UIColor colorWithRed:0.04 green:0.06 blue:0.09 alpha:0.52];
-    self.bgOverlayView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    self.bgOverlayView.userInteractionEnabled = NO;
-    [self.view insertSubview:self.bgOverlayView atIndex:1];
-
-    [self.bgPlayer play];
-
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(resumeBackgroundVideo)
-                                                 name:UIApplicationWillEnterForegroundNotification
-                                               object:nil];
+- (void)playerItemDidReachEnd:(NSNotification *)notification {
+    AVPlayerItem *item = notification.object;
+    if (item && self.bgPlayer) {
+        [item seekToTime:kCMTimeZero completionHandler:^(BOOL finished) {
+            [self.bgPlayer play];
+        }];
+    }
 }
 
 - (void)resumeBackgroundVideo {
@@ -349,7 +363,8 @@
     card.layer.borderWidth = 1.0;
     card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
 
-    UIImageView *iconView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"folder"]];
+    UIImage *folderImg = [UIImage systemImageNamed:@"folder"];
+    UIImageView *iconView = [[UIImageView alloc] initWithImage:folderImg];
     iconView.tintColor = [UIColor colorWithRed:0.72 green:0.80 blue:0.90 alpha:1.0];
     iconView.contentMode = UIViewContentModeScaleAspectFit;
     iconView.translatesAutoresizingMaskIntoConstraints = NO;
