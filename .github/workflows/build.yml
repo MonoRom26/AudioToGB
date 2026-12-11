@@ -18,7 +18,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git curl unzip zip clang lld llvm libncurses5 libxml2 libsqlite3-0 binutils-gold xz-utils
 
-      - name: Setup Theos and iOS 14.5 SDK
+      - name: Setup Theos, SDK, and Linux Toolchain
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -26,18 +26,14 @@ jobs:
           sudo mkdir -p $THEOS
           sudo chown -R $USER:$USER $THEOS
           gh repo clone theos/theos $THEOS -- --recursive
+
           mkdir -p $THEOS/sdks
           gh release download -R theos/sdks -p "iPhoneOS14.5.sdk.tar.xz" -D /tmp
           tar -xf /tmp/iPhoneOS14.5.sdk.tar.xz -C $THEOS/sdks/
           rm /tmp/iPhoneOS14.5.sdk.tar.xz
 
-      - name: Install Theos Linux iOS Toolchain
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          export THEOS=/opt/theos
           mkdir -p $THEOS/toolchain/linux/iphone
-          gh release download -R theos/theos -p "*linux*.tar.*" -D /tmp
+          gh release download -R theos/toolchains -p "*linux*.tar.*" -D /tmp
           tar -xf /tmp/*linux*.tar.* -C $THEOS/toolchain/linux/iphone --strip-components=1
           rm /tmp/*linux*.tar.*
 
