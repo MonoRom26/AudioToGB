@@ -15,6 +15,7 @@ jobs:
 
       - name: Install Dependencies
         run: |
+          sudo rm -rf /usr/share/swift /usr/local/bin/swift* /usr/local/lib/swift
           sudo apt-get update
           sudo apt-get install -y git curl unzip zip clang lld llvm libncurses5 libxml2 libsqlite3-0 binutils-gold xz-utils zstd fakeroot perl build-essential
 
@@ -41,13 +42,14 @@ jobs:
       - name: Install Swift Toolchain for Linux
         run: |
           HOST="download.swift.org"
-          PATH_PART="swift-5.9.2-release/ubuntu2204/swift-5.9.2-RELEASE/swift-5.9.2-RELEASE-ubuntu22.04.tar.gz"
+          PATH_PART="swift-5.5.3-release/ubuntu2004/swift-5.5.3-RELEASE/swift-5.5.3-RELEASE-ubuntu20.04.tar.gz"
           curl -fL "https://${HOST}/${PATH_PART}" -o /tmp/swift.tar.gz
-          sudo tar -xzf /tmp/swift.tar.gz -C /usr/local --strip-components=1
-          rm /tmp/swift.tar.gz
-          ln -sf /usr/local/bin/swift* /opt/theos/toolchain/linux/iphone/bin/
-          cp -rn /usr/local/lib/swift /opt/theos/toolchain/linux/iphone/lib/ || true
-          
+          mkdir -p /tmp/swift-extract
+          tar -xzf /tmp/swift.tar.gz -C /tmp/swift-extract --strip-components=1
+          cp -rn /tmp/swift-extract/usr/bin/swift* /opt/theos/toolchain/linux/iphone/bin/
+          cp -rn /tmp/swift-extract/usr/lib/swift /opt/theos/toolchain/linux/iphone/lib/
+          rm -rf /tmp/swift.tar.gz /tmp/swift-extract
+
       - name: Build Application
         env:
           THEOS: /opt/theos
