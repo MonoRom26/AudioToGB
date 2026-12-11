@@ -170,6 +170,8 @@
 @property (nonatomic, strong) AVPlayer *bgPlayer;
 @property (nonatomic, strong) AVPlayerLayer *bgPlayerLayer;
 @property (nonatomic, strong) UIView *bgOverlayView;
+@property (nonatomic, strong) UIBarButtonItem *muteButtonItem;
+@property (nonatomic, assign) BOOL isBGMuted;
 @end
 
 @implementation ViewController
@@ -186,6 +188,7 @@
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     self.view.backgroundColor = [UIColor colorWithRed:0.06 green:0.08 blue:0.11 alpha:1.0];
+    self.isBGMuted = YES;
 
     UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
     [appearance configureWithTransparentBackground];
@@ -195,6 +198,15 @@
     self.navigationController.navigationBar.scrollEdgeAppearance = appearance;
     self.navigationController.navigationBar.prefersLargeTitles = YES;
     self.title = @"MP3 to GarageBand";
+
+    // Top-right Mute / Unmute button for bg.mp4 sound
+    UIImage *muteIcon = [UIImage systemImageNamed:@"speaker.slash.fill"];
+    self.muteButtonItem = [[UIBarButtonItem alloc] initWithImage:muteIcon
+                                                           style:UIBarButtonItemStylePlain
+                                                          target:self
+                                                          action:@selector(toggleBackgroundSound)];
+    self.muteButtonItem.tintColor = [UIColor colorWithRed:0.00 green:0.90 blue:1.00 alpha:1.0];
+    self.navigationItem.rightBarButtonItem = self.muteButtonItem;
 
     UIStackView *mainStack = [[UIStackView alloc] init];
     mainStack.axis = UILayoutConstraintAxisVertical;
@@ -274,21 +286,43 @@
     self.logView.text = @"[READY] Waiting for folders...\n";
     [mainStack addArrangedSubview:self.logView];
 
-    // Setup video background after main UI is ready
     dispatch_async(dispatch_get_main_queue(), ^{
         [self setupBackgroundVideoSafe];
     });
+}
+
+- (void)toggleBackgroundSound {
+    self.isBGMuted = !self.isBGMuted;
+
+    if (self.bgPlayer) {
+        self.bgPlayer.muted = self.isBGMuted;
+        if (!self.isBGMuted) {
+            AVAudioSession *audioSession = [AVAudioSession sharedInstance];
+            [audioSession setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+            [audioSession setActive:YES error:nil];
+        } else {
+            AVAudioSession *audioSession = [AVAudioSession sharedInstance];
+            [audioSession setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+        }
+    }
+
+    NSString *iconName = self.isBGMuted ? @"speaker.slash.fill" : @"speaker.wave.2.fill";
+    self.muteButtonItem.image = [UIImage systemImageNamed:iconName];
+    self.muteButtonItem.tintColor = self.isBGMuted
+        ? [UIColor colorWithRed:0.00 green:0.90 blue:1.00 alpha:1.0]
+        : [UIColor colorWithRed:0.15 green:1.00 blue:0.55 alpha:1.0];
 }
 
 - (void)setupBackgroundVideoSafe {
     @try {
         NSURL *videoURL = [[NSBundle mainBundle] URLForResource:@"bg" withExtension:@"mp4"];
         if (!videoURL) {
+            self.muteButtonItem.enabled = NO;
             return;
         }
 
-        // Verify file actually exists and is readable before creating AVPlayer
         if (![[NSFileManager defaultManager] isReadableFileAtPath:videoURL.path]) {
+            self.muteButtonItem.enabled = NO;
             return;
         }
 
@@ -299,7 +333,7 @@
         if (!item) return;
 
         self.bgPlayer = [AVPlayer playerWithPlayerItem:item];
-        self.bgPlayer.muted = YES;
+        self.bgPlayer.muted = self.isBGMuted;
         self.bgPlayer.actionAtItemEnd = AVPlayerActionAtItemEndNone;
 
         self.bgPlayerLayer = [AVPlayerLayer playerLayerWithPlayer:self.bgPlayer];
@@ -313,7 +347,6 @@
         self.bgOverlayView.userInteractionEnabled = NO;
         [self.view insertSubview:self.bgOverlayView atIndex:1];
 
-        // Reliable loop observer (safer than AVPlayerLooper on iOS 14-16)
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(playerItemDidReachEnd:)
                                                      name:AVPlayerItemDidPlayToEndTimeNotification
@@ -328,6 +361,7 @@
     } @catch (NSException *exception) {
         self.bgPlayer = nil;
         self.bgPlayerLayer = nil;
+        self.muteButtonItem.enabled = NO;
     }
 }
 
