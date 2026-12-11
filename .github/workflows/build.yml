@@ -19,36 +19,35 @@ jobs:
           sudo apt-get install -y git curl unzip zip clang lld llvm libncurses5 libxml2 libsqlite3-0 binutils-gold xz-utils
 
       - name: Setup Theos and iOS 14.5 SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           export THEOS=/opt/theos
           sudo mkdir -p $THEOS
           sudo chown -R $USER:$USER $THEOS
-          git clone --recursive https://github.com $THEOS
+          gh repo clone theos/theos $THEOS -- --recursive
           mkdir -p $THEOS/sdks
           gh release download -R theos/sdks -p "iPhoneOS14.5.sdk.tar.xz" -D /tmp
           tar -xf /tmp/iPhoneOS14.5.sdk.tar.xz -C $THEOS/sdks/
           rm /tmp/iPhoneOS14.5.sdk.tar.xz
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-      - name: Install Swift Toolchain for Linux
-        run: |
-          BASE="https://swift.org"
-          VER="swift-5.9.2-release/ubuntu2204/swift-5.9.2-RELEASE/swift-5.9.2-RELEASE-ubuntu22.04.tar.gz"
-          curl -fL "$BASE/$VER" -o /tmp/swift.tar.gz
-          sudo tar -xzf /tmp/swift.tar.gz -C /usr/local --strip-components=1
-          rm /tmp/swift.tar.gz
 
       - name: Install Theos Linux iOS Toolchain
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           export THEOS=/opt/theos
           mkdir -p $THEOS/toolchain/linux/iphone
-          gh release download -R theos/theos -p "*linux*" -D /tmp || true
-          if ls /tmp/*linux*.tar.* 1> /dev/null 2>&1; then
-            tar -xf /tmp/*linux*.tar.* -C $THEOS/toolchain/linux/iphone --strip-components=1
-          fi
-        env:
-          GH_TOKEN: ${{ github.token }}
+          gh release download -R theos/theos -p "*linux*.tar.*" -D /tmp
+          tar -xf /tmp/*linux*.tar.* -C $THEOS/toolchain/linux/iphone --strip-components=1
+          rm /tmp/*linux*.tar.*
+
+      - name: Install Swift Toolchain for Linux
+        run: |
+          HOST="download.swift.org"
+          PATH_PART="swift-5.9.2-release/ubuntu2204/swift-5.9.2-RELEASE/swift-5.9.2-RELEASE-ubuntu22.04.tar.gz"
+          curl -fL "https://${HOST}/${PATH_PART}" -o /tmp/swift.tar.gz
+          sudo tar -xzf /tmp/swift.tar.gz -C /usr/local --strip-components=1
+          rm /tmp/swift.tar.gz
 
       - name: Build Application
         env:
