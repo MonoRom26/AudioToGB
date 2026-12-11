@@ -45,7 +45,9 @@ jobs:
           curl -fL "https://${HOST}/${PATH_PART}" -o /tmp/swift.tar.gz
           sudo tar -xzf /tmp/swift.tar.gz -C /usr/local --strip-components=1
           rm /tmp/swift.tar.gz
-
+          ln -sf /usr/local/bin/swift* /opt/theos/toolchain/linux/iphone/bin/
+          cp -rn /usr/local/lib/swift /opt/theos/toolchain/linux/iphone/lib/ || true
+          
       - name: Build Application
         env:
           THEOS: /opt/theos
