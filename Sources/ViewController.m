@@ -19,10 +19,10 @@
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
-        self.backgroundColor = [UIColor colorWithRed:0.12 green:0.15 blue:0.20 alpha:1.0];
+        self.backgroundColor = [UIColor colorWithRed:0.12 green:0.15 blue:0.20 alpha:0.75];
         self.layer.cornerRadius = 7.0;
         self.layer.borderWidth = 1.0;
-        self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.12].CGColor;
+        self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
         self.clipsToBounds = NO;
 
         // Outer neon glow layer
@@ -40,13 +40,13 @@
         self.rgbGradientLayer.cornerRadius = 7.0;
         self.rgbGradientLayer.masksToBounds = YES;
         self.rgbGradientLayer.colors = @[
-            (id)[UIColor colorWithRed:0.00 green:0.95 blue:1.00 alpha:1.0].CGColor, // Cyan
-            (id)[UIColor colorWithRed:0.20 green:0.50 blue:1.00 alpha:1.0].CGColor, // Electric Blue
-            (id)[UIColor colorWithRed:0.75 green:0.20 blue:1.00 alpha:1.0].CGColor, // Neon Purple
-            (id)[UIColor colorWithRed:1.00 green:0.15 blue:0.55 alpha:1.0].CGColor, // Hot Pink
-            (id)[UIColor colorWithRed:1.00 green:0.45 blue:0.10 alpha:1.0].CGColor, // Neon Orange
-            (id)[UIColor colorWithRed:0.10 green:1.00 blue:0.55 alpha:1.0].CGColor, // Neon Green
-            (id)[UIColor colorWithRed:0.00 green:0.95 blue:1.00 alpha:1.0].CGColor  // Cyan loop
+            (id)[UIColor colorWithRed:0.00 green:0.95 blue:1.00 alpha:1.0].CGColor,
+            (id)[UIColor colorWithRed:0.20 green:0.50 blue:1.00 alpha:1.0].CGColor,
+            (id)[UIColor colorWithRed:0.75 green:0.20 blue:1.00 alpha:1.0].CGColor,
+            (id)[UIColor colorWithRed:1.00 green:0.15 blue:0.55 alpha:1.0].CGColor,
+            (id)[UIColor colorWithRed:1.00 green:0.45 blue:0.10 alpha:1.0].CGColor,
+            (id)[UIColor colorWithRed:0.10 green:1.00 blue:0.55 alpha:1.0].CGColor,
+            (id)[UIColor colorWithRed:0.00 green:0.95 blue:1.00 alpha:1.0].CGColor
         ];
         self.rgbGradientLayer.startPoint = CGPointMake(0.0, 0.5);
         self.rgbGradientLayer.endPoint = CGPointMake(1.0, 0.5);
@@ -102,7 +102,6 @@
     if (self.isAnimating) return;
     self.isAnimating = YES;
 
-    // Cycle colors smoothly across the bar
     NSArray *c1 = @[
         (id)[UIColor colorWithRed:0.00 green:0.95 blue:1.00 alpha:1.0].CGColor,
         (id)[UIColor colorWithRed:0.20 green:0.50 blue:1.00 alpha:1.0].CGColor,
@@ -170,6 +169,12 @@
 @property (nonatomic, strong) UIButton *convertButton;
 @property (nonatomic, strong) NeonRGBProgressView *neonProgressView;
 @property (nonatomic, strong) UITextView *logView;
+
+// Background Video Properties
+@property (nonatomic, strong) AVQueuePlayer *bgPlayer;
+@property (nonatomic, strong) AVPlayerLooper *bgPlayerLooper;
+@property (nonatomic, strong) AVPlayerLayer *bgPlayerLayer;
+@property (nonatomic, strong) UIView *bgOverlayView;
 @end
 
 @implementation ViewController
@@ -178,10 +183,16 @@
     return UIStatusBarStyleLightContent;
 }
 
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     self.view.backgroundColor = [UIColor colorWithRed:0.06 green:0.08 blue:0.11 alpha:1.0];
+
+    [self setupBackgroundVideo];
 
     UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
     [appearance configureWithTransparentBackground];
@@ -222,10 +233,12 @@
     // Convert Action Button
     self.convertButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [self.convertButton setTitle:@"Convert All MP3s for GarageBand" forState:UIControlStateNormal];
-    self.convertButton.backgroundColor = [UIColor colorWithRed:0.15 green:0.20 blue:0.25 alpha:1.0];
-    [self.convertButton setTitleColor:[UIColor colorWithWhite:1.0 alpha:0.45] forState:UIControlStateNormal];
+    self.convertButton.backgroundColor = [UIColor colorWithRed:0.15 green:0.20 blue:0.25 alpha:0.80];
+    [self.convertButton setTitleColor:[UIColor colorWithWhite:1.0 alpha:0.50] forState:UIControlStateNormal];
     self.convertButton.titleLabel.font = [UIFont boldSystemFontOfSize:17];
     self.convertButton.layer.cornerRadius = 14;
+    self.convertButton.layer.borderWidth = 1.0;
+    self.convertButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.15].CGColor;
     self.convertButton.enabled = NO;
     [self.convertButton.heightAnchor constraintEqualToConstant:54].active = YES;
     [self.convertButton addTarget:self action:@selector(startConversion) forControlEvents:UIControlEventTouchUpInside];
@@ -242,7 +255,7 @@
     self.statusLabel = [[UILabel alloc] init];
     self.statusLabel.text = @"Select Input and Output folders to begin";
     self.statusLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
-    self.statusLabel.textColor = [UIColor colorWithRed:0.75 green:0.80 blue:0.88 alpha:1.0];
+    self.statusLabel.textColor = [UIColor colorWithRed:0.85 green:0.90 blue:0.96 alpha:1.0];
     self.statusLabel.textAlignment = NSTextAlignmentCenter;
     self.statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [progressContainer addSubview:self.statusLabel];
@@ -260,29 +273,84 @@
     ]];
     [mainStack addArrangedSubview:progressContainer];
 
-    // Terminal Log Box
+    // Terminal Log Box (translucent glass over bg.mp4)
     self.logView = [[UITextView alloc] init];
     self.logView.editable = NO;
     self.logView.font = [UIFont monospacedSystemFontOfSize:12.5 weight:UIFontWeightRegular];
-    self.logView.textColor = [UIColor colorWithRed:0.78 green:0.85 blue:0.93 alpha:1.0];
-    self.logView.backgroundColor = [UIColor colorWithRed:0.08 green:0.11 blue:0.15 alpha:1.0];
+    self.logView.textColor = [UIColor colorWithRed:0.85 green:0.91 blue:0.98 alpha:1.0];
+    self.logView.backgroundColor = [UIColor colorWithRed:0.06 green:0.09 blue:0.13 alpha:0.72];
     self.logView.layer.cornerRadius = 14;
     self.logView.layer.borderWidth = 1.0;
-    self.logView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.12].CGColor;
+    self.logView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
     self.logView.textContainerInset = UIEdgeInsetsMake(12, 12, 12, 12);
     self.logView.text = @"[READY] Waiting for folders...\n";
     [mainStack addArrangedSubview:self.logView];
 }
 
+- (void)setupBackgroundVideo {
+    NSURL *videoURL = [[NSBundle mainBundle] URLForResource:@"bg" withExtension:@"mp4"];
+    if (!videoURL) {
+        // Fallback: keep solid dark background if Resources/bg.mp4 is not bundled
+        return;
+    }
+
+    // Allow background music & audio export to run without interruption
+    AVAudioSession *audioSession = [AVAudioSession sharedInstance];
+    [audioSession setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+    [audioSession setActive:YES error:nil];
+
+    AVPlayerItem *playerItem = [AVPlayerItem playerItemWithURL:videoURL];
+    self.bgPlayer = [AVQueuePlayer queuePlayerWithItems:@[]];
+    self.bgPlayer.muted = YES;
+    self.bgPlayer.actionAtItemEnd = AVPlayerActionAtItemEndNone;
+
+    self.bgPlayerLooper = [AVPlayerLooper playerLooperWithPlayer:self.bgPlayer templateItem:playerItem];
+
+    self.bgPlayerLayer = [AVPlayerLayer playerLayerWithPlayer:self.bgPlayer];
+    self.bgPlayerLayer.frame = self.view.bounds;
+    self.bgPlayerLayer.videoGravity = AVLayerVideoGravityResizeAspectFill;
+    [self.view.layer insertSublayer:self.bgPlayerLayer atIndex:0];
+
+    // Dark readability overlay so neon progress bar & text stay crisp over any video
+    self.bgOverlayView = [[UIView alloc] initWithFrame:self.view.bounds];
+    self.bgOverlayView.backgroundColor = [UIColor colorWithRed:0.04 green:0.06 blue:0.09 alpha:0.52];
+    self.bgOverlayView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.bgOverlayView.userInteractionEnabled = NO;
+    [self.view insertSubview:self.bgOverlayView atIndex:1];
+
+    [self.bgPlayer play];
+
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(resumeBackgroundVideo)
+                                                 name:UIApplicationWillEnterForegroundNotification
+                                               object:nil];
+}
+
+- (void)resumeBackgroundVideo {
+    if (self.bgPlayer) {
+        [self.bgPlayer play];
+    }
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    if (self.bgPlayerLayer) {
+        self.bgPlayerLayer.frame = self.view.bounds;
+    }
+    if (self.bgOverlayView) {
+        self.bgOverlayView.frame = self.view.bounds;
+    }
+}
+
 - (UIView *)buildFolderCardWithTitle:(NSString *)title pathLabel:(UILabel *)pathLabel action:(SEL)action {
     UIView *card = [[UIView alloc] init];
-    card.backgroundColor = [UIColor colorWithRed:0.10 green:0.13 blue:0.18 alpha:1.0];
+    card.backgroundColor = [UIColor colorWithRed:0.08 green:0.11 blue:0.16 alpha:0.72];
     card.layer.cornerRadius = 14;
     card.layer.borderWidth = 1.0;
-    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.12].CGColor;
+    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
 
     UIImageView *iconView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"folder"]];
-    iconView.tintColor = [UIColor colorWithRed:0.60 green:0.68 blue:0.78 alpha:1.0];
+    iconView.tintColor = [UIColor colorWithRed:0.72 green:0.80 blue:0.90 alpha:1.0];
     iconView.contentMode = UIViewContentModeScaleAspectFit;
     iconView.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:iconView];
@@ -296,7 +364,7 @@
 
     pathLabel.text = @"No folder selected";
     pathLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightRegular];
-    pathLabel.textColor = [UIColor colorWithRed:0.55 green:0.62 blue:0.72 alpha:1.0];
+    pathLabel.textColor = [UIColor colorWithRed:0.65 green:0.72 blue:0.82 alpha:1.0];
     pathLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
     pathLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:pathLabel];
@@ -304,7 +372,7 @@
     UIButton *chooseBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     [chooseBtn setTitle:@"Choose" forState:UIControlStateNormal];
     chooseBtn.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-    chooseBtn.backgroundColor = [UIColor colorWithRed:0.06 green:0.46 blue:0.88 alpha:1.0];
+    chooseBtn.backgroundColor = [UIColor colorWithRed:0.06 green:0.46 blue:0.88 alpha:0.92];
     [chooseBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     chooseBtn.layer.cornerRadius = 9;
     chooseBtn.translatesAutoresizingMaskIntoConstraints = NO;
@@ -356,21 +424,21 @@
     if (self.pickingInput) {
         self.inputFolderURL = url;
         self.inputPathLabel.text = url.path;
-        self.inputPathLabel.textColor = [UIColor colorWithRed:0.78 green:0.85 blue:0.95 alpha:1.0];
+        self.inputPathLabel.textColor = [UIColor colorWithRed:0.85 green:0.91 blue:0.98 alpha:1.0];
     } else {
         self.outputFolderURL = url;
         self.outputPathLabel.text = url.path;
-        self.outputPathLabel.textColor = [UIColor colorWithRed:0.78 green:0.85 blue:0.95 alpha:1.0];
+        self.outputPathLabel.textColor = [UIColor colorWithRed:0.85 green:0.91 blue:0.98 alpha:1.0];
     }
 
     if (self.inputFolderURL && self.outputFolderURL) {
         self.convertButton.enabled = YES;
-        self.convertButton.backgroundColor = [UIColor colorWithRed:0.13 green:0.72 blue:0.35 alpha:1.0];
+        self.convertButton.backgroundColor = [UIColor colorWithRed:0.13 green:0.72 blue:0.35 alpha:0.94];
         [self.convertButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
         self.convertButton.layer.shadowColor = [UIColor colorWithRed:0.13 green:0.85 blue:0.40 alpha:1.0].CGColor;
         self.convertButton.layer.shadowOffset = CGSizeZero;
         self.convertButton.layer.shadowRadius = 10.0;
-        self.convertButton.layer.shadowOpacity = 0.55;
+        self.convertButton.layer.shadowOpacity = 0.60;
         self.statusLabel.text = @"Ready to convert";
     }
 }
@@ -422,7 +490,6 @@
             return;
         }
 
-        // Filter .mp3 files and sort alphabetically for predictable 1..N numbering
         NSMutableArray<NSURL *> *mp3s = [NSMutableArray array];
         for (NSURL *item in items) {
             if ([item.pathExtension.lowercaseString isEqualToString:@"mp3"]) {
