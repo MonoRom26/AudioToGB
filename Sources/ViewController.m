@@ -19,10 +19,10 @@
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
-        self.backgroundColor = [UIColor colorWithRed:0.12 green:0.15 blue:0.20 alpha:0.75];
+        self.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.65];
         self.layer.cornerRadius = 7.0;
         self.layer.borderWidth = 1.0;
-        self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
+        self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.25].CGColor;
         self.clipsToBounds = NO;
 
         self.glowLayer = [CALayer layer];
@@ -171,7 +171,7 @@
 @property (nonatomic, strong) AVPlayerLayer *bgPlayerLayer;
 @property (nonatomic, strong) UIView *bgOverlayView;
 @property (nonatomic, strong) UIBarButtonItem *muteButtonItem;
-@property (nonatomic, assign) BOOL isBGMuted;
+@property (nonatomic, assign) BOOL isVideoMuted;
 @end
 
 @implementation ViewController
@@ -187,8 +187,8 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.view.backgroundColor = [UIColor colorWithRed:0.06 green:0.08 blue:0.11 alpha:1.0];
-    self.isBGMuted = YES;
+    self.view.backgroundColor = [UIColor blackColor];
+    self.isVideoMuted = YES;
 
     UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
     [appearance configureWithTransparentBackground];
@@ -200,8 +200,7 @@
     self.title = @"MP3 to GarageBand";
 
     // Top-right Mute / Unmute button for bg.mp4 sound
-    UIImage *muteIcon = [UIImage systemImageNamed:@"speaker.slash.fill"];
-    self.muteButtonItem = [[UIBarButtonItem alloc] initWithImage:muteIcon
+    self.muteButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"speaker.slash.fill"]
                                                            style:UIBarButtonItemStylePlain
                                                           target:self
                                                           action:@selector(toggleBackgroundSound)];
@@ -235,12 +234,12 @@
 
     self.convertButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [self.convertButton setTitle:@"Convert All MP3s for GarageBand" forState:UIControlStateNormal];
-    self.convertButton.backgroundColor = [UIColor colorWithRed:0.15 green:0.20 blue:0.25 alpha:0.80];
-    [self.convertButton setTitleColor:[UIColor colorWithWhite:1.0 alpha:0.50] forState:UIControlStateNormal];
+    self.convertButton.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.55];
+    [self.convertButton setTitleColor:[UIColor colorWithWhite:1.0 alpha:0.65] forState:UIControlStateNormal];
     self.convertButton.titleLabel.font = [UIFont boldSystemFontOfSize:17];
     self.convertButton.layer.cornerRadius = 14;
     self.convertButton.layer.borderWidth = 1.0;
-    self.convertButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.15].CGColor;
+    self.convertButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.25].CGColor;
     self.convertButton.enabled = NO;
     [self.convertButton.heightAnchor constraintEqualToConstant:54].active = YES;
     [self.convertButton addTarget:self action:@selector(startConversion) forControlEvents:UIControlEventTouchUpInside];
@@ -255,8 +254,12 @@
 
     self.statusLabel = [[UILabel alloc] init];
     self.statusLabel.text = @"Select Input and Output folders to begin";
-    self.statusLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
-    self.statusLabel.textColor = [UIColor colorWithRed:0.85 green:0.90 blue:0.96 alpha:1.0];
+    self.statusLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    self.statusLabel.textColor = [UIColor whiteColor];
+    self.statusLabel.layer.shadowColor = [UIColor blackColor].CGColor;
+    self.statusLabel.layer.shadowOffset = CGSizeMake(0, 1);
+    self.statusLabel.layer.shadowRadius = 3.0;
+    self.statusLabel.layer.shadowOpacity = 0.85;
     self.statusLabel.textAlignment = NSTextAlignmentCenter;
     self.statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [progressContainer addSubview:self.statusLabel];
@@ -274,14 +277,15 @@
     ]];
     [mainStack addArrangedSubview:progressContainer];
 
+    // Clear dark-tinted log box (no blue tint)
     self.logView = [[UITextView alloc] init];
     self.logView.editable = NO;
     self.logView.font = [UIFont monospacedSystemFontOfSize:12.5 weight:UIFontWeightRegular];
-    self.logView.textColor = [UIColor colorWithRed:0.85 green:0.91 blue:0.98 alpha:1.0];
-    self.logView.backgroundColor = [UIColor colorWithRed:0.06 green:0.09 blue:0.13 alpha:0.72];
+    self.logView.textColor = [UIColor colorWithWhite:0.95 alpha:1.0];
+    self.logView.backgroundColor = [UIColor colorWithWhite:0.04 alpha:0.42];
     self.logView.layer.cornerRadius = 14;
     self.logView.layer.borderWidth = 1.0;
-    self.logView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+    self.logView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
     self.logView.textContainerInset = UIEdgeInsetsMake(12, 12, 12, 12);
     self.logView.text = @"[READY] Waiting for folders...\n";
     [mainStack addArrangedSubview:self.logView];
@@ -292,37 +296,32 @@
 }
 
 - (void)toggleBackgroundSound {
-    self.isBGMuted = !self.isBGMuted;
+    if (!self.bgPlayer) return;
 
-    if (self.bgPlayer) {
-        self.bgPlayer.muted = self.isBGMuted;
-        if (!self.isBGMuted) {
-            AVAudioSession *audioSession = [AVAudioSession sharedInstance];
-            [audioSession setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
-            [audioSession setActive:YES error:nil];
-        } else {
-            AVAudioSession *audioSession = [AVAudioSession sharedInstance];
-            [audioSession setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
-        }
+    self.isVideoMuted = !self.isVideoMuted;
+    self.bgPlayer.muted = self.isVideoMuted;
+
+    AVAudioSession *audioSession = [AVAudioSession sharedInstance];
+    if (self.isVideoMuted) {
+        [audioSession setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+        [self.muteButtonItem setImage:[UIImage systemImageNamed:@"speaker.slash.fill"]];
+        self.muteButtonItem.tintColor = [UIColor colorWithRed:0.00 green:0.90 blue:1.00 alpha:1.0];
+    } else {
+        [audioSession setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+        [audioSession setActive:YES error:nil];
+        self.bgPlayer.volume = 1.0;
+        [self.bgPlayer play];
+        [self.muteButtonItem setImage:[UIImage systemImageNamed:@"speaker.wave.2.fill"]];
+        self.muteButtonItem.tintColor = [UIColor colorWithRed:0.15 green:0.95 blue:0.45 alpha:1.0];
     }
-
-    NSString *iconName = self.isBGMuted ? @"speaker.slash.fill" : @"speaker.wave.2.fill";
-    self.muteButtonItem.image = [UIImage systemImageNamed:iconName];
-    self.muteButtonItem.tintColor = self.isBGMuted
-        ? [UIColor colorWithRed:0.00 green:0.90 blue:1.00 alpha:1.0]
-        : [UIColor colorWithRed:0.15 green:1.00 blue:0.55 alpha:1.0];
 }
 
 - (void)setupBackgroundVideoSafe {
     @try {
         NSURL *videoURL = [[NSBundle mainBundle] URLForResource:@"bg" withExtension:@"mp4"];
-        if (!videoURL) {
+        if (!videoURL || ![[NSFileManager defaultManager] isReadableFileAtPath:videoURL.path]) {
             self.muteButtonItem.enabled = NO;
-            return;
-        }
-
-        if (![[NSFileManager defaultManager] isReadableFileAtPath:videoURL.path]) {
-            self.muteButtonItem.enabled = NO;
+            self.muteButtonItem.tintColor = [UIColor colorWithWhite:1.0 alpha:0.3];
             return;
         }
 
@@ -333,7 +332,7 @@
         if (!item) return;
 
         self.bgPlayer = [AVPlayer playerWithPlayerItem:item];
-        self.bgPlayer.muted = self.isBGMuted;
+        self.bgPlayer.muted = self.isVideoMuted;
         self.bgPlayer.actionAtItemEnd = AVPlayerActionAtItemEndNone;
 
         self.bgPlayerLayer = [AVPlayerLayer playerLayerWithPlayer:self.bgPlayer];
@@ -341,8 +340,9 @@
         self.bgPlayerLayer.videoGravity = AVLayerVideoGravityResizeAspectFill;
         [self.view.layer insertSublayer:self.bgPlayerLayer atIndex:0];
 
+        // Clear, color-neutral light dimmer (alpha 0.18, zero blue tint) so video colors stay vivid & crystal clear
         self.bgOverlayView = [[UIView alloc] initWithFrame:self.view.bounds];
-        self.bgOverlayView.backgroundColor = [UIColor colorWithRed:0.04 green:0.06 blue:0.09 alpha:0.52];
+        self.bgOverlayView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.18];
         self.bgOverlayView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         self.bgOverlayView.userInteractionEnabled = NO;
         [self.view insertSubview:self.bgOverlayView atIndex:1];
@@ -392,14 +392,15 @@
 
 - (UIView *)buildFolderCardWithTitle:(NSString *)title pathLabel:(UILabel *)pathLabel action:(SEL)action {
     UIView *card = [[UIView alloc] init];
-    card.backgroundColor = [UIColor colorWithRed:0.08 green:0.11 blue:0.16 alpha:0.72];
+    // Neutral transparent dark glass (no blue tint) so background video shows clearly
+    card.backgroundColor = [UIColor colorWithWhite:0.05 alpha:0.42];
     card.layer.cornerRadius = 14;
     card.layer.borderWidth = 1.0;
-    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
 
     UIImage *folderImg = [UIImage systemImageNamed:@"folder"];
     UIImageView *iconView = [[UIImageView alloc] initWithImage:folderImg];
-    iconView.tintColor = [UIColor colorWithRed:0.72 green:0.80 blue:0.90 alpha:1.0];
+    iconView.tintColor = [UIColor whiteColor];
     iconView.contentMode = UIViewContentModeScaleAspectFit;
     iconView.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:iconView];
@@ -413,7 +414,7 @@
 
     pathLabel.text = @"No folder selected";
     pathLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightRegular];
-    pathLabel.textColor = [UIColor colorWithRed:0.65 green:0.72 blue:0.82 alpha:1.0];
+    pathLabel.textColor = [UIColor colorWithWhite:0.85 alpha:1.0];
     pathLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
     pathLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [card addSubview:pathLabel];
@@ -473,11 +474,11 @@
     if (self.pickingInput) {
         self.inputFolderURL = url;
         self.inputPathLabel.text = url.path;
-        self.inputPathLabel.textColor = [UIColor colorWithRed:0.85 green:0.91 blue:0.98 alpha:1.0];
+        self.inputPathLabel.textColor = [UIColor whiteColor];
     } else {
         self.outputFolderURL = url;
         self.outputPathLabel.text = url.path;
-        self.outputPathLabel.textColor = [UIColor colorWithRed:0.85 green:0.91 blue:0.98 alpha:1.0];
+        self.outputPathLabel.textColor = [UIColor whiteColor];
     }
 
     if (self.inputFolderURL && self.outputFolderURL) {
