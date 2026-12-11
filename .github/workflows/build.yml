@@ -44,13 +44,15 @@ jobs:
         run: |
           make all FINALPACKAGE=1
 
-      - name: Package IPA for TrollStore / Sideloading
+      - name: Package IPA for TrollStore (iOS 14.0 - 16.7.16)
         run: |
           mkdir -p Payload
           APP_PATH=$(find .theos/obj -name "AudioToGB.app" -type d | head -n 1)
           cp -r "$APP_PATH" Payload/
           cp Resources/Info.plist Payload/AudioToGB.app/Info.plist
+          rm -rf Payload/AudioToGB.app/_CodeSignature
           /opt/theos/toolchain/linux/iphone/bin/ldid -Sentitlements.plist Payload/AudioToGB.app/AudioToGB
+          chmod +x Payload/AudioToGB.app/AudioToGB
           zip -qr AudioToGB.ipa Payload
 
       - name: Upload IPA Artifact
